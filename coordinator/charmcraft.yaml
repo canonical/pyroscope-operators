@@ -7,6 +7,8 @@ assumes:
   - k8s-api
   - juju >= 3.6.0
 
+charm-user: non-root
+
 description: |
   Pyroscope Coordinator K8s is a Juju charm that deploys and manages the coordinator
   component of a horizontally scalable Grafana Pyroscope cluster on Kubernetes. It is an
@@ -39,6 +41,10 @@ summary: |
   Pyroscope is a distributed profiling backend by Grafana.
 
 containers:
+  # TODO: declare `uid: 584792` and `gid: 584792` on both containers once the hardened
+  # nginx and nginx-prometheus-exporter rocks are published and pinned below. The current
+  # images are root-owned (/etc/nginx, no /etc/exporter), so a non-root uid would break
+  # the charm's Pebble pushes.
   nginx:
     resource: nginx-image
   nginx-prometheus-exporter:

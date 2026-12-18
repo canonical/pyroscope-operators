@@ -19,6 +19,7 @@ from tests.integration.helpers import (
     PYROSCOPE_APP,
     SWFS_APP,
     WORKER_APP,
+    assert_security_context,
     coordinator_client,
     deploy_distributed_cluster,
     deploy_swfs,
@@ -149,6 +150,12 @@ def pyroscope_is_healthy(juju: jubilant.Juju):
     """Every application is active and idle, and Pyroscope answers on every unit."""
     wait_for_active(juju, *settled_apps(juju))
     assert_endpoints_answer(juju)
+
+
+@then("every container runs as the user its charmcraft.yaml declares")
+def containers_run_as_declared_user(juju: jubilant.Juju):
+    assert_security_context(juju.model, PYROSCOPE_APP, "coordinator")
+    assert_security_context(juju.model, WORKER_APP, "worker")
 
 
 @then("the workers are blocked")

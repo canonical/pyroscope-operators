@@ -16,6 +16,9 @@ dev = [
     "tenacity",
     "sh",
     "pytest-bdd",
+    # for the security-context assertion on the deployed pods
+    "lightkube",
+    "pyyaml",
     # for scripts/profilegen.py
     "grpcio",
     "protobuf",
