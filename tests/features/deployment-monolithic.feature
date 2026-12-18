@@ -23,3 +23,7 @@ Feature: deployment-monolithic
     Given Pyroscope is deployed
     When Pyroscope's s3 relation is removed
     Then the coordinator is blocked
+
+  Scenario: Every container runs as the user its charmcraft.yaml declares
+    Given Pyroscope is deployed
+    Then every container runs as the user its charmcraft.yaml declares

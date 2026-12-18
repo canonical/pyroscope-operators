@@ -9,7 +9,10 @@ from pathlib import Path
 from typing import Literal, Optional, Sequence
 
 import jubilant
+import yaml
 from jubilant import Juju
+from lightkube import Client
+from lightkube.resources.core_v1 import Pod
 from observability_clients import Pyroscope
 from pytest_jubilant import get_resources, pack
 
@@ -330,3 +333,45 @@ def emit_profile(
         shlex.split(cmd), text=True, capture_output=True, check=True, env=env
     )
     logger.info(f"profilegen completed; stdout={out.stdout!r}")
+
+
+# Juju runs the charm container as 170 for `charm-user: non-root` and 171 for `sudoer`.
+CHARM_USER_IDS = {"non-root": 170, "sudoer": 171}
+
+
+def expected_security_contexts(charmcraft_yaml: Path) -> dict[str, int]:
+    """Map each container name to the UID (== GID) it must run as.
+
+    Workload containers come from `containers.<name>.uid/gid`; the `charm` container
+    comes from `charm-user`. A missing `charm-user` raises, so the test fails loudly
+    instead of silently accepting root. A workload container that declares no `uid`
+    is left out: it runs as root until its image is hardened (see the TODO in the
+    charmcraft.yaml that declares it).
+    """
+    meta = yaml.safe_load(charmcraft_yaml.read_text())
+    expected = {"charm": CHARM_USER_IDS[meta["charm-user"]]}
+    for name, container in meta.get("containers", {}).items():
+        if "uid" not in container and "gid" not in container:
+            continue
+        assert container["uid"] == container["gid"], f"{name}: uid and gid differ"
+        expected[name] = container["uid"]
+    return expected
+
+
+def assert_security_context(
+    model: str, app: str, role: Literal["coordinator", "worker"], unit: int = 0
+) -> None:
+    """Assert runAsUser/runAsGroup of the declared containers of `<app>-<unit>` match charmcraft.yaml."""
+    expected = expected_security_contexts(REPO_ROOT / role / "charmcraft.yaml")
+    pod = Client().get(Pod, name=f"{app}-{unit}", namespace=model)
+    assert pod.spec is not None
+    actual = {c.name: c.securityContext for c in pod.spec.containers}
+    assert set(expected) <= set(actual), (
+        f"containers {sorted(actual)} lack {sorted(expected)}"
+    )
+    for name, uid in expected.items():
+        ctx = actual[name]
+        assert ctx is not None, f"{app}/{name}: no securityContext"
+        assert (ctx.runAsUser, ctx.runAsGroup) == (uid, uid), (
+            f"{app}/{name}: runs as {ctx.runAsUser}:{ctx.runAsGroup}, expected {uid}:{uid}"
+        )

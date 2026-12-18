@@ -96,7 +96,7 @@ juju deploy ./coordinator/pyroscope-coordinator-k8s_ubuntu@26.04-amd64.charm \
     --resource nginx-prometheus-exporter-image=nginx/nginx-prometheus-exporter:1.1.0 \
     --trust pyroscope
 juju deploy ./worker/pyroscope-worker-k8s_ubuntu@26.04-amd64.charm \
-    --resource pyroscope-image=ubuntu/pyroscope:2.2-26.04 \
+    --resource pyroscope-image=ubuntu/pyroscope:2.5-26.04_edge \
     --trust pyroscope-worker
 juju integrate pyroscope pyroscope-worker
 ```
